@@ -43,12 +43,8 @@ type MessageDB struct {
 
 var reExcludePwd = regexp.MustCompile(`(?i)提取码\s*[:：]\s*(\w+)`)
 
-// fsLinkPrefix 是 messages.target_url 中秒传码的存储前缀。
-//
-// 发秒传码的频道（如 Pan123Movie）消息里没有 123 网页分享链接，cm.TargetURL 为空，
-// 前端「立即入库」按钮因此无从显示。这里把消息中的秒传码带前缀落到 target_url，
-// 让手动入库可以重放；RestoreTransferLink 按前缀分流到秒传链路，绝不会把该串
-// 当成分享链接去请求 123 接口。多条码用 "\n" 分隔（秒传码自身不含换行）。
+// fsLinkPrefix 是 messages.target_url 里秒传码的存储前缀：发秒传码的频道没有网页分享链接，
+// 靠它区分，并把「立即入库」分流到秒传链路。多条码用 "\n" 分隔（秒传码自身不含换行）。
 const fsLinkPrefix = "fslink:"
 
 // reChannelMeta 匹配电报频道消息中的「片名（年份）」，兼容中英文括号（如 黑客帝国（1999） / 黑客帝国 (1999)）。
@@ -764,34 +760,15 @@ func (b *Bot) saveShareLinkLink(link string, targetPID int) bool {
 // recordChannelResult 记录频道消息处理结果；targetPID 一并落库，供「立即入库」复用。
 func (b *Bot) recordChannelResult(cm ChannelMessage, msgDB *MessageDB, status, result string, targetPID int) {
 	title, year, mtype := recognizeChannelTitle(cm.MessageText)
-	// 秒传码消息没有网页分享链接（cm.TargetURL 为空），但手动入库仍要能重放：
-	// 把消息里的秒传码带前缀落到 target_url，前端据此显示按钮，后端按前缀分流。
+	// 秒传码消息没有网页分享链接：带前缀落到 target_url，前端才显示「立即入库」
 	stored := cm.TargetURL
 	if stored == "" {
 		if links := extract123LinksFromFullText(cm.MessageText); len(links) > 0 {
-			codes := make([]string, 0, len(links))
-			for _, l := range links {
-				if c := strings.TrimSpace(l); c != "" {
-					codes = append(codes, c)
-				}
-			}
-			if len(codes) > 0 {
-				stored = fsLinkPrefix + strings.Join(codes, "\n")
-			}
+			stored = fsLinkPrefix + strings.Join(links, "\n")
 		}
 	}
 	msgDB.Save(cm.MessageID, cm.DateStr, cm.MessageURL, stored, title, year, mtype, status, result, targetPID)
-	// 秒传码整串可达数百字符，直接打印会把一行日志撑爆，截断后再输出。
-	log.Printf("[监控] 已记录: %s | %s | 状态: %s | 标题: %s", cm.MessageID, logClip(stored), status, title)
-}
-
-// logClip 截断超长字段用于日志；按 rune 截断避免切坏 UTF-8，换行压成空格。
-func logClip(s string) string {
-	s = strings.ReplaceAll(s, "\n", " ")
-	if r := []rune(s); len(r) > 80 {
-		return string(r[:80]) + "…"
-	}
-	return s
+	log.Printf("[监控] 已记录: %s | %s | 状态: %s | 标题: %s", cm.MessageID, cm.TargetURL, status, title)
 }
 
 // recognizeChannelTitle 从频道消息文本提取影视标题、年份、类型。
@@ -955,41 +932,24 @@ func (b *Bot) RestoreTransferLink(url string) bool {
 	if pid <= 0 {
 		pid = b.env.GetInt("ENV_123_UPLOAD_PID", 0)
 	}
-	// 秒传码字段（fslink: 前缀）走秒传链路：它没有可请求的分享页，交给 transferSharedLinkOptimize
-	// 只会白白报一次「链接无效」。一条记录可能带多个码（同集多版本），任一成功即算成功，
-	// 与自动监控里「多链接逐个转存、任一成功」的口径一致。
-	if codes, ok := parseFsLinkField(url); ok {
-		any := false
-		for _, code := range codes {
-			if b.saveShareLinkLink(code, pid) {
-				any = true
+	// 秒传码字段走秒传链路（没有可请求的分享页）；一条记录可能带多个码，任一成功即算成功
+	if strings.HasPrefix(url, fsLinkPrefix) {
+		ok := false
+		for _, code := range strings.Split(strings.TrimPrefix(url, fsLinkPrefix), "\n") {
+			if code = strings.TrimSpace(code); code != "" && b.saveShareLinkLink(code, pid) {
+				ok = true
 			}
 		}
-		if any {
+		if ok {
 			b.triggerTransferAfterSave(pid)
 		}
-		return any
+		return ok
 	}
 	if !b.transferSharedLinkOptimize(url, pid) {
 		return false
 	}
 	b.triggerTransferAfterSave(pid)
 	return true
-}
-
-// parseFsLinkField 拆出 target_url 中以 fsLinkPrefix 存储的秒传码；第二个返回值表示
-// 该字段是否是秒传码字段（false 时按普通分享链接处理）。
-func parseFsLinkField(field string) ([]string, bool) {
-	if !strings.HasPrefix(field, fsLinkPrefix) {
-		return nil, false
-	}
-	var out []string
-	for _, line := range strings.Split(strings.TrimPrefix(field, fsLinkPrefix), "\n") {
-		if c := strings.TrimSpace(line); c != "" {
-			out = append(out, c)
-		}
-	}
-	return out, true
 }
 
 func htmlEscape(s string) string {
