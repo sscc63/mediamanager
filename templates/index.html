@@ -1552,6 +1552,7 @@
             grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
             gap: 7px;
         }
+        .tmdb-group-title { margin: 12px 2px 6px; font-size: 13px; font-weight: 600; color: #fff; }
         .tmdb-card {
             background: transparent;
             border: none;
@@ -3157,7 +3158,8 @@
                 const d = await api('/api/monitor/recent?hours=' + CHANNEL_RECENT_HOURS + '&limit=200');
                 const items = (d && d.items ? d.items : []);
                 if (!items.length) { content.innerHTML = _contentPlaceholder('近 24 小时暂无频道更新'); return; }
-                _channelHtml = `<div class="tmdb-grid">${items.map(channelCardHtml).join('')}</div>`;
+                _channelHtml = [['电视剧', it => it.media_type === 'tv'], ['电影', it => it.media_type !== 'tv']]
+                    .map(([n, f]) => { const g = items.filter(f); return g.length ? `<div class="tmdb-group-title">${n}</div><div class="tmdb-grid">${g.map(channelCardHtml).join('')}</div>` : ''; }).join('');
                 _channelLoaded = true;
                 content.innerHTML = _channelHtml;
             } catch (e) {
