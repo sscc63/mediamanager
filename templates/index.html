@@ -1520,6 +1520,10 @@
         .tmdb-detail-page { padding: 0; overflow: hidden; }
         .tmdb-detail-page .tmdb-modal-hero { min-height: 0; }
         .tmdb-detail-page .tmdb-modal-hero img { width: 100%; height: 323px; object-fit: cover; }
+        @media (min-width: 769px) {
+            .tmdb-detail-page .tmdb-modal-hero img { height: auto; aspect-ratio: 16 / 9; max-height: 72vh; }
+            .tmdb-detail-page .tmdb-modal-hero:has(img) + .tmdb-modal-body { position: relative; margin-top: -96px; padding-top: 113px; background: linear-gradient(transparent, #fff 96px); }
+        }
         .tmdb-subscribe-btn {
             position: absolute;
             bottom: 7px;
