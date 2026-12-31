@@ -1525,7 +1525,7 @@
             .tmdb-detail-page #tmdb-detail-content { display: grid; }
             .tmdb-detail-page .tmdb-modal-hero, .tmdb-detail-page .tmdb-modal-body { grid-area: 1 / 1; }
             .tmdb-detail-page .tmdb-modal-hero { height: 85vh; }
-            .tmdb-detail-page .tmdb-modal-hero img { height: 100%; }
+            .tmdb-detail-page .tmdb-modal-hero img { height: 100%; object-position: center top; }
             .tmdb-detail-page .tmdb-modal-body { align-self: end; background: linear-gradient(180deg, transparent, rgba(11,13,18,.75) 40%, #0b0d12 80%); }
             .tmdb-detail-page .tmdb-res-head-title, .tmdb-detail-page .tmdb-res-head-count, .tmdb-detail-page .tmdb-res-head-count b { color: #fff; }
             .tmdb-detail-page .tmdb-res-tag { background: rgba(255,255,255,.14); color: rgba(255,255,255,.8); }
@@ -3342,7 +3342,7 @@
             const box = document.getElementById('tmdb-detail-content');
             if (!box) return;
             const heroUrl = d.backdrop_path
-                ? `https://image.tmdb.org/t/p/w780${d.backdrop_path}`
+                ? `https://image.tmdb.org/t/p/${_isMobile() ? 'w780' : 'w1280'}${d.backdrop_path}`
                 : (d.poster_path ? `https://image.tmdb.org/t/p/w500${d.poster_path}` : '');
             const year = (d.release_date || '').slice(0, 4);
             const genres = (d.genres || []).join(' / ');
